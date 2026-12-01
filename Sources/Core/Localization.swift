@@ -11,6 +11,9 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 /// loading strings from the matching .lproj bundle.
 /// Translators only touch Resources/<lang>.lproj/Localizable.strings.
 final class AppSettings: ObservableObject {
+    var requestingCameraPermission = false
+    var openingBluetoothSession = false
+
     @Published var language: AppLanguage {
         didSet {
             UserDefaults.standard.set(language.rawValue, forKey: "appLanguage")
@@ -37,7 +40,12 @@ final class AppSettings: ObservableObject {
         return b
     }
 
-    func t(_ key: String) -> String { bundle.localizedString(forKey: key, value: key, table: nil) }
+    private static let englishBundle = bundle(for: .english)
+
+    func t(_ key: String) -> String {
+        let english = Self.englishBundle.localizedString(forKey: key, value: key, table: nil)
+        return bundle.localizedString(forKey: key, value: english, table: nil)
+    }
     func t(_ key: String, _ args: CVarArg...) -> String { String(format: t(key), locale: locale, arguments: args) }
 
     var locale: Locale { Locale(identifier: language == .english ? "en_NZ" : "mi_NZ") }
@@ -58,7 +66,7 @@ final class AppSettings: ObservableObject {
         default: break
         }
         if key == "sex" { return t("sex.\(value)") }
-        if key == "conditions" { return t("cond.\(value)") }
+        if key == "conditions", value == "none" { return t("cond.none") }
         if key == "endorsements", value == "none" { return t("cond.none") }
         if key == "dateOfBirth" {
             let iso = DateFormatter()

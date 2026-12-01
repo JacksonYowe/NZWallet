@@ -92,23 +92,6 @@ struct AgePill: View {
     }
 }
 
-struct PrototypeBanner: View {
-    @EnvironmentObject private var settings: AppSettings
-    var body: some View {
-        HStack(spacing: 10) {
-            Rectangle().fill(Color.orange).frame(width: 4)
-            Label(settings.t("prototype.banner"), systemImage: "exclamationmark.triangle.fill")
-                .font(.gov(.caption, .semibold))
-                .foregroundStyle(Color(red: 0.6, green: 0.33, blue: 0.0))
-                .padding(.vertical, 8)
-            Spacer(minLength: 0)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .background(Color.orange.opacity(0.10))
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-    }
-}
-
 struct LiveClock: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in

@@ -19,8 +19,6 @@ struct ServicesView: View {
                             }
                         }
                     }
-                    GovFootnote(text: settings.t("services.subtitle"))
-
                 }
                 .padding(16)
             }

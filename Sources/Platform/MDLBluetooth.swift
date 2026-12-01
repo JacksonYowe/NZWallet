@@ -79,6 +79,7 @@ final class MDLGATTServer: NSObject, MDLTransport, CBPeripheralManagerDelegate {
     }
 
     func peripheralManagerDidUpdateState(_ p: CBPeripheralManager) {
+        guard !closed else { return }
         switch p.state {
         case .poweredOn:
             let state = CBMutableCharacteristic(type: chars.state, properties: [.notify, .writeWithoutResponse], value: nil, permissions: [.writeable])
@@ -97,21 +98,40 @@ final class MDLGATTServer: NSObject, MDLTransport, CBPeripheralManagerDelegate {
     }
 
     func peripheralManager(_ p: CBPeripheralManager, didAdd service: CBService, error: Error?) {
-        guard error == nil, !closed else { return }
+        guard !closed else { return }
+        guard error == nil else { onError?(.disconnected); return }
         p.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [serviceUUID]])
     }
 
-    func peripheralManager(_ p: CBPeripheralManager, central c: CBCentral, didSubscribeTo ch: CBCharacteristic) {
-        central = c
+    func peripheralManagerDidStartAdvertising(_ p: CBPeripheralManager, error: Error?) {
+        if error != nil, !closed { onError?(.disconnected) }
+    }
+
+    func peripheralManager(_ p: CBPeripheralManager, central c: CBCentral, didUnsubscribeFrom ch: CBCharacteristic) {
+        if c.identifier == central?.identifier, ch.uuid == chars.server2Client { finish(notify: false) }
     }
 
     func peripheralManager(_ p: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
+        guard let first = requests.first else { return }
+        guard !closed, requests.allSatisfy({ request in
+            request.offset == 0 && request.value?.isEmpty == false
+                && (central == nil || request.central.identifier == central?.identifier)
+                && (request.characteristic.uuid == chars.state || request.characteristic.uuid == chars.client2Server)
+        }) else {
+            p.respond(to: first, withResult: .writeNotPermitted)
+            return
+        }
+        p.respond(to: first, withResult: .success)
         for r in requests {
             guard let v = r.value else { continue }
             if r.characteristic.uuid == chars.state {
-                if v == MDLBLE.start { central = r.central; p.stopAdvertising(); onConnected?() }
+                if v == MDLBLE.start, central == nil {
+                    central = r.central
+                    p.stopAdvertising()
+                    onConnected?()
+                }
                 else if v == MDLBLE.end { finish(notify: false) }
-            } else if r.characteristic.uuid == chars.client2Server, let msg = reassembler.add(v) {
+            } else if r.central.identifier == central?.identifier, let msg = reassembler.add(v) {
                 onMessage?(msg)
             }
         }
@@ -143,11 +163,15 @@ final class MDLGATTServer: NSObject, MDLTransport, CBPeripheralManagerDelegate {
     private func finish(notify: Bool) {
         guard !closed else { return }
         closed = true
-        if notify, let st = stateChar { manager.updateValue(MDLBLE.end, for: st, onSubscribedCentrals: nil) }
+        if manager.state == .poweredOn {
+            manager.stopAdvertising()
+            if notify, let st = stateChar, let central {
+                manager.updateValue(MDLBLE.end, for: st, onSubscribedCentrals: [central])
+            }
+        }
         // Let queued chunks and the end signal go out before tearing down.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
-            manager.stopAdvertising()
-            manager.removeAllServices()
+            if manager.state == .poweredOn { manager.removeAllServices() }
             onClose?()
         }
     }
@@ -170,6 +194,7 @@ final class MDLGATTClient: NSObject, MDLTransport, CBCentralManagerDelegate, CBP
     private var reassembler = Reassembler()
     private var outbox = [Data]()
     private var closed = false
+    private var started = false
 
     init(serviceUUID: UUID, characteristics: MDLBLE.Characteristics) {
         self.serviceUUID = CBUUID(nsuuid: serviceUUID)
@@ -177,12 +202,13 @@ final class MDLGATTClient: NSObject, MDLTransport, CBCentralManagerDelegate, CBP
         super.init()
         manager = CBCentralManager(delegate: self, queue: .main)
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
-            guard let self, stateChar == nil, !closed else { return }
+            guard let self, !started, !closed else { return }
             onError?(.timeout); finish()
         }
     }
 
     func centralManagerDidUpdateState(_ c: CBCentralManager) {
+        guard !closed else { return }
         switch c.state {
         case .poweredOn: c.scanForPeripherals(withServices: [serviceUUID])
         case .unsupported: onError?(.unsupported)
@@ -202,16 +228,21 @@ final class MDLGATTClient: NSObject, MDLTransport, CBCentralManagerDelegate, CBP
 
     func centralManager(_ c: CBCentralManager, didConnect p: CBPeripheral) { p.discoverServices([serviceUUID]) }
 
+    func centralManager(_ c: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
+        failConnection()
+    }
+
     func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
-        if !closed { onError?(.disconnected); finish() }
+        failConnection()
     }
 
     func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
-        guard let s = p.services?.first(where: { $0.uuid == serviceUUID }) else { return finish() }
+        guard error == nil, let s = p.services?.first(where: { $0.uuid == serviceUUID }) else { return failConnection() }
         p.discoverCharacteristics([chars.state, chars.client2Server, chars.server2Client], for: s)
     }
 
     func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor s: CBService, error: Error?) {
+        guard error == nil else { return failConnection() }
         for ch in s.characteristics ?? [] {
             switch ch.uuid {
             case chars.state: stateChar = ch; p.setNotifyValue(true, for: ch)
@@ -223,8 +254,12 @@ final class MDLGATTClient: NSObject, MDLTransport, CBCentralManagerDelegate, CBP
     }
 
     func peripheral(_ p: CBPeripheral, didUpdateNotificationStateFor ch: CBCharacteristic, error: Error?) {
+        guard !closed, !started else { return }
+        guard error == nil else { return failConnection() }
         if ch.isNotifying { notifying.insert(ch.uuid) }
-        guard notifying.contains(chars.state), notifying.contains(chars.server2Client), let st = stateChar else { return }
+        guard notifying.contains(chars.state), notifying.contains(chars.server2Client), let st = stateChar,
+              c2sChar != nil else { return }
+        started = true
         p.writeValue(MDLBLE.start, for: st, type: .withoutResponse)
         onConnected?()
     }
@@ -252,15 +287,25 @@ final class MDLGATTClient: NSObject, MDLTransport, CBCentralManagerDelegate, CBP
     func peripheralIsReady(toSendWriteWithoutResponse p: CBPeripheral) { pump() }
 
     func close() {
-        if let p = peripheral, let st = stateChar, !closed { p.writeValue(MDLBLE.end, for: st, type: .withoutResponse) }
+        if let p = peripheral, let st = stateChar, started, !closed, p.state == .connected {
+            p.writeValue(MDLBLE.end, for: st, type: .withoutResponse)
+        }
+        finish()
+    }
+
+    private func failConnection() {
+        guard !closed else { return }
+        onError?(.disconnected)
         finish()
     }
 
     private func finish() {
         guard !closed else { return }
         closed = true
-        manager.stopScan()
-        if let p = peripheral { manager.cancelPeripheralConnection(p) }
+        if manager.state == .poweredOn {
+            manager.stopScan()
+            if let p = peripheral { manager.cancelPeripheralConnection(p) }
+        }
         onClose?()
     }
 }

@@ -54,8 +54,6 @@ struct RenewLicenceView: View {
         let c = store.credentials.first
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                GovNotice(text: settings.t("renew.eligible"), icon: "checkmark.circle.fill", color: .nzAccent)
-
                 GovPanel(title: settings.t("renew.current")) {
                     GovRow(label: settings.t("claim.licenceNumber"), value: c?.value("licenceNumber") ?? "—")
                     GovRow(label: settings.t("licence.expiry"), value: c?.expiresAt.map(CardDate.format) ?? "—")
@@ -273,7 +271,6 @@ struct UpdateAddressView: View {
                     }
                     .padding(16)
                 }
-                GovNotice(text: settings.t("address.applies"), icon: "info.circle.fill", color: .nzAccent)
                 MockSubmit(label: "address.submit", doneTitle: "address.done", doneMessage: "address.doneMsg",
                            disabled: street.isEmpty || city.isEmpty)
                 GovFootnote(text: settings.t("address.testNote"))

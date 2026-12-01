@@ -31,8 +31,8 @@ struct IssuedMDoc {
 /// Demo issuing authority. The IACA key is a fixed DEMO key so every install
 /// trusts the same root; in production it is held in a government HSM.
 struct MDLIssuer {
-    static let iacaName = X509.Name(country: "NZ", commonName: "TEST NZ mDL IACA (not for production)")
-    static let dsName = X509.Name(country: "NZ", commonName: "TEST NZ mDL Document Signer")
+    static let iacaName = X509.Name(country: "NZ", commonName: "NZWallet Local Issuer Root")
+    static let dsName = X509.Name(country: "NZ", commonName: "NZWallet Local Document Signer")
     // DEMO ONLY. Never ship a private key in an app.
     private static let iacaSeed = Data(SHA256.hash(data: Data("nz-services-test-iaca-v1".utf8)))
     static let iacaKey = try! P256.Signing.PrivateKey(rawRepresentation: iacaSeed)
@@ -202,6 +202,8 @@ struct MDLSessionKeys {
 struct MDLItemsRequest: Equatable {
     var elements: [String: [String: Bool]]
 
+    static let ageBand = Self(elements: [MDL.namespace: ["age_over_18": false]])
+
     var cbor: CBOR {
         let ns = elements.sorted { $0.key < $1.key }.map { (CBOR.text($0.key), CBOR.map($0.value.sorted { $0.key < $1.key }.map { (.text($0.key), .bool($0.value)) })) }
         return .map([(.text("docType"), .text(MDL.docType)), (.text("nameSpaces"), .map(ns))])
@@ -264,6 +266,10 @@ struct MDLCheck: Identifiable, Equatable {
     let passed: Bool
 }
 
+enum VerifiedAgeBand: Equatable {
+    case under18, atLeast18
+}
+
 struct MDLVerification {
     enum Outcome: Equatable { case valid, untrustedIssuer, invalid(String), expired }
     var outcome: Outcome
@@ -274,6 +280,11 @@ struct MDLVerification {
     var issuerCountry: String?
 
     func value(_ id: String, ns: String = MDL.namespace) -> CBOR? { elements[ns]?[id] }
+
+    var verifiedAgeBand: VerifiedAgeBand? {
+        guard outcome == .valid, case .bool(let isAtLeast18)? = value("age_over_18") else { return nil }
+        return isAtLeast18 ? .atLeast18 : .under18
+    }
 }
 
 enum MDLVerifier {
@@ -365,6 +376,11 @@ enum MDLVerifier {
 
         // 6. Requested elements present
         let missing = request.elements.flatMap { ns, ids in ids.keys.filter { elements[ns]?[$0] == nil } }.sorted()
+        if request == .ageBand {
+            guard case .bool? = elements[MDL.namespace]?["age_over_18"] else {
+                return done(.invalid("mdl.reason.ageBand"), "mdl.check.requested")
+            }
+        }
         checks.append(MDLCheck(id: "mdl.check.requested", passed: missing.isEmpty))
 
         result.checks = checks

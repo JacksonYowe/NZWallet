@@ -21,9 +21,9 @@
 	<key>CODE_SIGN_STYLE</key>
 	<string>Automatic</string>
 	<key>CURRENT_PROJECT_VERSION</key>
-	<integer>1</integer>
+	<integer>2</integer>
 	<key>MARKETING_VERSION</key>
-	<string>1.0</string>
+	<string>2.0</string>
 	<key>SWIFT_VERSION</key>
 	<real>5</real>
 	<key>TARGETED_DEVICE_FAMILY</key>

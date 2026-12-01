@@ -13,9 +13,11 @@
 		1AD652BA7461B8DFD2A18FDF /* ServicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 606FC52F7B56740A3B3F242E /* ServicesView.swift */; };
 		2F005154F74956D11E7354C0 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3EAA03E8E811B7C842EEC4 /* Components.swift */; };
 		3B32367FD6A1184A17B42629 /* MDLViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E36387FD3022C7EA9AAEBC0 /* MDLViews.swift */; };
+		3C842F5CC270648788DAA880 /* DemoLicenceData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F35A78E3AA5D225D8CAC1BA /* DemoLicenceData.swift */; };
 		521EF550DEB1A1A57C3DC486 /* NZWalletApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC7797184B2040212DEBF07 /* NZWalletApp.swift */; };
 		55E270E2F22AC249C4BA596A /* Typography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29D67EFA61FFA89D81DC34A6 /* Typography.swift */; };
 		56415B0D5880420A3CBAB01F /* Motifs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2793384A35E56FEA2B5C1A1D /* Motifs.swift */; };
+		5787AA9BC971BC9B43F83472 /* DrivingClass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43CA5D6B37BBFFA96448E820 /* DrivingClass.swift */; };
 		5D7CB648BEA5C13E175A5F90 /* ServiceDetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675FDA71532CB92C3585036B /* ServiceDetailViews.swift */; };
 		610433DB11D7434F0BF7388D /* PublicSans-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0FABE665566B09C6922BE9E7 /* PublicSans-SemiBold.ttf */; };
 		86E5B9BA1C66557DF9BC4020 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 160C430DC98C4F118DA56711 /* RootView.swift */; };
@@ -70,6 +72,7 @@
 		2E36387FD3022C7EA9AAEBC0 /* MDLViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MDLViews.swift; sourceTree = "<group>"; };
 		3140C70F013EA2ECBF1DB0CB /* PublicSans-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PublicSans-Medium.ttf"; sourceTree = "<group>"; };
 		34BE96432C271CA0D222C0B3 /* Hologram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hologram.swift; sourceTree = "<group>"; };
+		43CA5D6B37BBFFA96448E820 /* DrivingClass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrivingClass.swift; sourceTree = "<group>"; };
 		449909CF79EA4447050B5CA4 /* ActivityAndSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityAndSettings.swift; sourceTree = "<group>"; };
 		4B3EAA03E8E811B7C842EEC4 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		4C46276E5433C77E1B1C299E /* PublicSans-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PublicSans-Bold.ttf"; sourceTree = "<group>"; };
@@ -81,6 +84,7 @@
 		606FC52F7B56740A3B3F242E /* ServicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServicesView.swift; sourceTree = "<group>"; };
 		675FDA71532CB92C3585036B /* ServiceDetailViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceDetailViews.swift; sourceTree = "<group>"; };
 		6E3AD0024AF6DC3558660E64 /* X509.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = X509.swift; sourceTree = "<group>"; };
+		6F35A78E3AA5D225D8CAC1BA /* DemoLicenceData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoLicenceData.swift; sourceTree = "<group>"; };
 		6F99ED81494E660270626DC1 /* PublicSans-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "PublicSans-OFL.txt"; sourceTree = "<group>"; };
 		7559C264E7926EE642AA0C1C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7ABDC4181E8FA24E33432D5B /* PublicSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PublicSans-Regular.ttf"; sourceTree = "<group>"; };
@@ -137,6 +141,8 @@
 			isa = PBXGroup;
 			children = (
 				D5AB58E1AC0D94DBEA77713C /* Crypto.swift */,
+				6F35A78E3AA5D225D8CAC1BA /* DemoLicenceData.swift */,
+				43CA5D6B37BBFFA96448E820 /* DrivingClass.swift */,
 				A5FF923F4A224355F5808ED6 /* Localization.swift */,
 				237EE84BC91F62B83ED90A70 /* Models.swift */,
 				A94CA3BA2325E13D79482D74 /* Platform.swift */,
@@ -319,7 +325,9 @@
 				975F792355602FF8BFC2CC1C /* COSE.swift in Sources */,
 				2F005154F74956D11E7354C0 /* Components.swift in Sources */,
 				07609E39B0740F0FC9C1BAC9 /* Crypto.swift in Sources */,
+				3C842F5CC270648788DAA880 /* DemoLicenceData.swift in Sources */,
 				DD9BA51E172EC1C903E3A96A /* DemoPortrait.swift in Sources */,
+				5787AA9BC971BC9B43F83472 /* DrivingClass.swift in Sources */,
 				A39DBD78BA5DC4933BB980B6 /* Hologram.metal in Sources */,
 				F850A0F2228E69288858A0BB /* Hologram.swift in Sources */,
 				CFF2A1256586342E13CA77E4 /* HomeAndInbox.swift in Sources */,
@@ -487,7 +495,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "NZ Services";
@@ -501,7 +509,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.nzdemo;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -513,7 +521,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "NZ Services";
@@ -527,7 +535,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.nzdemo;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";

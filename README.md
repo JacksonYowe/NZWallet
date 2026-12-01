@@ -2,13 +2,13 @@
 
 **Unofficial test prototype. This app does not issue valid government identification, is not an official government app, and is not endorsed by the New Zealand Government.** All bundled licence data is fictional. The portrait and signature contain TEST text. Do not present this app as identification.
 
-`v1.0` is a release of this demonstration, not a production or government-certified release.
+`v2.0` is the offline demo release candidate. It adds graduated licence stages and an in-app QR age checker.
 
 NZWallet is a native SwiftUI iPhone prototype exploring a licence wallet, bilingual screens, selective disclosure and experimental mobile driving-licence sharing. It has no connected government database or production issuer.
 
 ## Screenshots
 
-Actual iOS Simulator renders using the bundled fictional data. **Test prototype only; no government backend is connected.** Tilt shimmer and star animation are interactive in the app and are not demonstrated by these still images.
+These iOS Simulator renders show the v1.0 layout and fictional data. Tilt shimmer and star animation are interactive in the app.
 
 <table>
   <tr>
@@ -50,13 +50,29 @@ The phone must support device-owner authentication (Face ID, Touch ID or passcod
 
 All three editable demo files are in **`TEST FILES CHANGE FOR DEPLOYMENT/`**:
 
-- `TEST_FILE_ONLY.swift`: edit `DemoLicenceData.current` for names, licence/card numbers, DOB, dates, classes and endorsements.
+- `TEST_FILE_ONLY.swift` contains the demo identity and two licence settings. Set `licenceType` to `1` for learner, `2` for restricted or `3` for full. Set `conditions` to `"0"` for standard stage rules only, or join extra condition numbers as a string such as `"1-2"`.
 - `demo-portrait.jpg`: bundled fictional portrait, recommended 600 × 800 pixels.
 - `demo-signature.png`: bundled TEST signature, recommended 600 × 180 pixels; transparent PNG preferred.
 
-Image size/format requirements are documented above the settings in the Swift file. Keep the current image filenames, rebuild and reinstall after replacement. The loader supports bundled filenames and readable local paths; it does not fetch remote API URLs. Replacement images are not automatically stamped: keep any public demo unmistakably fictional and marked TEST.
+Image size/format requirements are documented above the settings in the Swift file. Keep the current image filenames, rebuild and reinstall after replacement. The loader supports bundled filenames and readable local paths; it does not fetch remote API URLs. The TEST lettering is embedded in the supplied image files. Replacement images are displayed as supplied.
 
-The licence age badge compares the fictional DOB with the device's local date. It is a display feature, not independently verified proof of age. The kōwhai foil responds to device tilt; simulator motion is an automatic visual preview. The stars repeat a slow ordered fade and restart on tap. Reduce Motion keeps a gentler opacity/colour response.
+The licence age badge compares the fictional DOB with the current date in New Zealand. The kōwhai foil responds to device tilt. Simulator motion is an automatic visual preview. The stars repeat a slow ordered fade and restart on tap. Reduce Motion keeps a gentler opacity/colour response.
+
+## Licence classes and conditions
+
+Classes 1 (car) and 6 (motorcycle) support learner, restricted and full. Classes 2–5 (heavy vehicles) support learner and full. The demo uses blue for learner, yellow for restricted and green for full. The first configured class controls the main card colour on mixed-stage licences, and each class on the details page has its own stage label, colour and conditions. Full classes omit the `F` suffix on the card. [NZTA class limits and exceptions](https://www.nzta.govt.nz/assets/resources/factsheets/11/docs/11-driver-licence-classes.pdf) · [NZTA card colours](https://www.nzta.govt.nz/driver-licences/your-driver-licence-explained).
+
+The two rollout settings configure the bundled Class 1 car licence. Other NZ vehicle classes remain available in the model for custom fixtures. `conditions: "1-2"` adds corrective lenses and automatic transmission only to the standard stage rules. The numeric shortcuts are specific to NZWallet. The details page shows the corresponding NZTA letter code beside each condition. [NZTA Driver Check condition codes](https://nzta.govt.nz/driver-licences/driver-check/help).
+
+The conditions are standard stage summaries. Individual conditions, exemptions and general road rules still apply. The prototype's `A`, `B`, `C` and `CE` category labels are illustrative and the NZ-prefixed codes in the demonstration mDL carry the exact demo class and stage. [Car learner](https://www.nzta.govt.nz/driver-licences/apply-for-a-car-licence/how-to-get-a-learner-licence) · [Car restricted](https://www.nzta.govt.nz/driver-licences/apply-for-a-car-licence/how-to-get-a-restricted-licence) · [Motorcycle learner](https://nzta.govt.nz/driver-licences/other-licence-classes-and-endorsements/motorcycles/learner-licence) · [Motorcycle restricted](https://www.nzta.govt.nz/driving-skills/learn-to-drive/roadcode/motorcycle-code/about-driver-licences/stage-2-restricted-licence) · [Heavy vehicle learner](https://nzta.govt.nz/driving-skills/learn-to-drive/roadcode/heavy-vehicle-road-code/licence-and-study-guide/about-driver-licences/how-to-get-your-heavy-vehicle-driver-licence/stage-1-learner-licence).
+
+## Verify a demo licence offline
+
+1. On the holder's iPhone, unlock NZ Wallet and open **Wallet → Show QR code to a verifier**.
+2. On a second iPhone with NZ Wallet 2.0, unlock the app and tap **Scan** between **Wallet** and **Services** in the bottom bar. Allow the camera and Bluetooth permissions when prompted, then scan the holder's code. Keep both phones nearby with their screens open.
+3. The holder approves sharing the age band. The checker shows **Verified by NZWallet** with **18 or older** or **Under 18**, or **Not verified** with the reason.
+
+The QR starts an encrypted Bluetooth session. The public checker requests one signed Boolean (whether the fictional holder is at least 18). The name, date of birth, portrait and licence number are excluded from that request. Signing and checking run on the phones without internet, accounts, Claude or a government API. Wallets share a built-in test issuer root, so this result applies to fictional demo data only.
 
 ## Run the core tests
 
@@ -64,7 +80,7 @@ The licence age badge compares the fictional DOB with the device's local date. I
 ./Tests/run.sh
 ```
 
-Run on macOS with Xcode command-line tools. The script builds in a temporary directory and removes its output. It covers internal protocol/verification behaviour, forged/untrusted credentials, replay, expiry, image loading, age boundaries, lock state, tilt mapping and star timing. These are prototype checks, not certification or a security audit. They do not test the physical motion sensor, Face ID hardware or real-device Bluetooth interoperability.
+Run on macOS with Xcode command-line tools. The script builds in a temporary directory and removes its output. It covers class stages, selective age disclosure, both age bands, missing or malformed signed age claims, untrusted credentials, replay, expiry, image loading, age boundaries, lock state, tilt mapping and star timing. The protocol test uses an in-memory transport. Use two physical iPhones for a camera and Bluetooth check.
 
 ## Connect an API
 
@@ -77,9 +93,9 @@ See [docs/API_INTEGRATION.md](docs/API_INTEGRATION.md) for the proposed client s
 - No government login, production API, payment or submission backend.
 - Service screens do not submit applications, make bookings or take payments.
 - The issuer and trust setup are local test implementations; the device can generate demo credentials.
-- Developer/checker/attack-simulation code remains in source even though its UI entry points are hidden.
+- Developer attack simulations remain in source with hidden UI entry points.
 - Real two-phone Bluetooth and cross-vendor acceptance are not established by the included tests.
-- The existing te reo Māori translation is a machine draft requiring fluent review.
+- The existing te reo Māori translation is a machine draft requiring fluent review. English is the fallback for new summaries pending translation.
 - This is not hardened or approved for handling real identity data.
 
 ## Licence

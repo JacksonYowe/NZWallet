@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import SwiftUI
 
-/// Home: greeting, wallet preview, favourite services and a featured notice
-/// (same order as the Service NSW home screen).
+/// Home: greeting, wallet preview and favourite services.
 struct HomeView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: WalletStore
@@ -51,8 +50,6 @@ struct HomeView: View {
                             }
                         }
                     }
-
-                    GovNotice(text: settings.t("home.featured"), icon: "checkmark.shield.fill", color: .nzAccent)
 
                 }
                 .padding(16)

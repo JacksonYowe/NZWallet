@@ -9,7 +9,6 @@ final class TiltSensor: ObservableObject {
     static let shared = TiltSensor()
     @Published private(set) var x = 0.0
     @Published private(set) var y = 0.0
-    @Published private(set) var unavailable = false
     private let motion = CMMotionManager()
     private var clients: Set<UUID> = []
     private var timer: Timer?
@@ -22,19 +21,13 @@ final class TiltSensor: ObservableObject {
     func start(client: UUID) {
         clients.insert(client)
         guard timer == nil else { return }
-        unavailable = false
         neutral = nil
         response = FoilTiltResponse()
         x = 0; y = 0
         startedAt = Date()
         lastSampleAt = .distantPast
         lastTimestamp = -1
-        guard motion.isDeviceMotionAvailable else {
-            #if !targetEnvironment(simulator)
-            unavailable = true
-            #endif
-            return
-        }
+        guard motion.isDeviceMotionAvailable else { return }
         motion.deviceMotionUpdateInterval = 1.0 / 30
         motion.startDeviceMotionUpdates(using: .xArbitraryZVertical)
         let poller = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
@@ -49,20 +42,17 @@ final class TiltSensor: ObservableObject {
         if let sample = motion.deviceMotion, sample.timestamp != lastTimestamp {
             lastTimestamp = sample.timestamp
             lastSampleAt = now
-            unavailable = false
             if neutral == nil { neutral = sample.attitude.copy() as? CMAttitude }
             if let reference = neutral, let relative = sample.attitude.copy() as? CMAttitude {
                 relative.multiply(byInverseOf: reference)
                 response.update(roll: relative.roll, pitch: relative.pitch)
                 x = response.x; y = response.y
             }
-        } else if now.timeIntervalSince(startedAt) > 2 && now.timeIntervalSince(lastSampleAt) > 1 {
-            unavailable = true
+        } else if now.timeIntervalSince(startedAt) > 2, now.timeIntervalSince(lastSampleAt) > 1,
+                  !motion.isDeviceMotionActive {
             // Core Motion may stop during an interruption. Retry the actual feed.
-            if !motion.isDeviceMotionActive {
-                motion.startDeviceMotionUpdates(using: .xArbitraryZVertical)
-                startedAt = now
-            }
+            motion.startDeviceMotionUpdates(using: .xArbitraryZVertical)
+            startedAt = now
         }
     }
 
@@ -127,15 +117,5 @@ struct HologramFoil<S: Shape>: View {
             .offset(x: reduceMotion ? 0 : x * 12, y: reduceMotion ? 0 : y * 10)
         }
         .opacity(strength)
-    }
-}
-
-struct TiltUnavailableNotice: View {
-    @ObservedObject private var tilt = TiltSensor.shared
-    var body: some View {
-        if tilt.unavailable {
-            GovNotice(text: "Tilt response is unavailable. Check motion access in Settings, then reopen the app.",
-                      icon: "iphone.radiowaves.left.and.right", color: .orange)
-        }
     }
 }

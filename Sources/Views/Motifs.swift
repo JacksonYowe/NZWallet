@@ -126,19 +126,6 @@ struct PlaceholderPortrait: View {
     }
 }
 
-struct SpecimenWatermark: View {
-    var size: CGFloat = 42
-    var body: some View {
-        Text(verbatim: "TEST · WHAKAMĀTAU")
-            .font(.gov(size: size, weight: .black))
-            .foregroundStyle(Color.nzAccent.opacity(0.08))
-            .rotationEffect(.degrees(-24))
-            .fixedSize()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-}
-
 /// Original vector illustration of a kōwhai sprig: hanging yellow trumpet
 /// flowers and stems. Kept native so the handoff needs no new bitmap.
 struct KowhaiFlower: Shape {
@@ -212,7 +199,9 @@ private struct AnimatedCardStars: View {
 
 /// Dark band at the top of the card with the Southern Cross and bilingual title.
 struct NZCardHeader: View {
+    @EnvironmentObject private var settings: AppSettings
     var compact = false
+    var stage: LicenceStage?
     var body: some View {
         HStack(spacing: 10) {
             AnimatedCardStars()
@@ -222,14 +211,17 @@ struct NZCardHeader: View {
                     .font(.gov(size: compact ? 10 : 11, weight: .heavy)).tracking(1.2)
                 Text(verbatim: "Raihana Taraiwa · Driver Licence")
                     .font(.gov(size: compact ? 8 : 9, weight: .semibold))
-                    .foregroundStyle(Color.nzSilver)
+                    .opacity(0.9)
+                if let stage {
+                    Text(settings.t("stage.\(stage.rawValue)"))
+                        .font(.gov(size: 10, weight: .bold))
+                }
             }
             Spacer(minLength: 0)
-
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(stage?.cardInk ?? .white)
         .padding(.horizontal, 12)
         .padding(.vertical, compact ? 7 : 9)
-        .background(Color.nzInk)
+        .background(stage?.cardAccent ?? Color.nzInk)
     }
 }

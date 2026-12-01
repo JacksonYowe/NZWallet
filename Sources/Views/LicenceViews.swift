@@ -24,15 +24,34 @@ struct CardField: View {
     }
 }
 
-/// Card stock: pale pounamu tint, fine waves, rosette print and holographic foil.
+extension LicenceStage {
+    var cardAccent: Color {
+        switch self {
+        case .learner: Color(red: 0.12, green: 0.31, blue: 0.56)
+        case .restricted: Color(red: 0.94, green: 0.77, blue: 0.27)
+        case .full: Color(red: 0.12, green: 0.38, blue: 0.30)
+        }
+    }
+
+    var cardPaper: Color {
+        switch self {
+        case .learner: Color(red: 0.91, green: 0.95, blue: 0.99)
+        case .restricted: Color(red: 1.00, green: 0.97, blue: 0.85)
+        case .full: Color(red: 0.91, green: 0.97, blue: 0.93)
+        }
+    }
+
+    var cardInk: Color { self == .restricted ? .govInk : .white }
+}
+
+/// Tinted stock with fine waves and holographic foil.
 private struct CardBackground: View {
-    var center = UnitPoint(x: 0.8, y: 0.6)
-    var radius: CGFloat = 0.45
+    let stage: LicenceStage?
 
     var body: some View {
         ZStack {
-            Color.govPaper
-            SecurityWaves().stroke(Color.nzAccent.opacity(0.07), lineWidth: 0.6)
+            stage?.cardPaper ?? Color.govPaper
+            SecurityWaves().stroke((stage?.cardAccent ?? Color.nzAccent).opacity(0.12), lineWidth: 0.6)
             // Broad, low-opacity foil lets the colour shift read across the card.
             HologramFoil(shape: Rectangle(), filled: true, strength: 0.16)
             GeometryReader { geo in
@@ -71,11 +90,12 @@ private struct DonorBadge: View {
 
 /// Shared portrait bytes also feed the signed mDL, avoiding mismatched photos.
 struct LicencePortrait: View {
+    @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: WalletStore
     var body: some View {
         if let image = UIImage(data: store.portraitJPEG) {
             Image(uiImage: image).resizable().scaledToFill().clipped()
-                .accessibilityLabel("Test licence portrait")
+                .accessibilityLabel(settings.t("el.portrait"))
         } else {
             PlaceholderPortrait()
         }
@@ -83,6 +103,7 @@ struct LicencePortrait: View {
 }
 
 private struct LicenceSignature: View {
+    @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: WalletStore
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -92,7 +113,7 @@ private struct LicenceSignature: View {
             if let image = UIImage(data: store.signaturePNG) {
                 Image(uiImage: image).resizable().scaledToFit()
                     .frame(width: 150, height: 45, alignment: .leading)
-                    .accessibilityLabel("Fictional test signature")
+                    .accessibilityLabel(settings.t("licence.signatureImage"))
             }
         }
     }
@@ -101,13 +122,15 @@ private struct LicenceSignature: View {
 // MARK: - Compact card (wallet list)
 
 struct LicenceCompactCard: View {
+    @EnvironmentObject private var store: WalletStore
     let credential: Credential
     var openLicence: (() -> Void)? = nil
 
     var body: some View {
         let c = credential
+        let stage = store.appData.licence.cardStage
         VStack(spacing: 0) {
-            NZCardHeader(compact: true)
+            NZCardHeader(compact: true, stage: stage)
             Button { openLicence?() } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .top, spacing: 12) {
@@ -117,6 +140,7 @@ struct LicenceCompactCard: View {
                         VStack(alignment: .leading, spacing: 5) {
                             CardField(en: "Name", mi: "Ingoa", value: "\(c.firstNamesUpper) \(c.surnameUpper)", big: true)
                             CardField(en: "Licence no.", mi: "Tau raihana", value: c.v("licenceNumber"))
+                            CardField(en: "Classes", mi: "Karaehe", value: c.v("licenceClass"))
                             CardField(en: "Expiry", mi: "Rā pau", value: c.expiresAt.map(CardDate.format) ?? "—")
                         }
                         Spacer(minLength: 0)
@@ -128,7 +152,7 @@ struct LicenceCompactCard: View {
                     }
                 }
                 .padding(12)
-                .background(CardBackground(center: UnitPoint(x: 0.86, y: 0.5), radius: 0.55))
+                .background(CardBackground(stage: stage))
             }
             .buttonStyle(.plain)
             .disabled(openLicence == nil)
@@ -142,12 +166,14 @@ struct LicenceCompactCard: View {
 // MARK: - Full licence (all printed fields)
 
 struct LicenceDocument: View {
+    @EnvironmentObject private var store: WalletStore
     let credential: Credential
 
     var body: some View {
         let c = credential
+        let stage = store.appData.licence.cardStage
         VStack(spacing: 0) {
-            NZCardHeader()
+            NZCardHeader(stage: stage)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 12) {
                     LicencePortrait()
@@ -199,7 +225,7 @@ struct LicenceDocument: View {
                 }
             }
             .padding(14)
-            .background(CardBackground())
+            .background(CardBackground(stage: stage))
 
         }
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -214,6 +240,67 @@ struct LicenceView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: WalletStore
     @State private var showQR = false
+
+    private var classConditions: some View {
+        GovPanel(title: settings.t("licence.classes")) {
+            let licence = store.appData.licence
+            let classes = licence.classes
+            ForEach(Array(classes.enumerated()), id: \.offset) { index, drivingClass in
+                if index > 0 { Rectangle().fill(Color.govLine).frame(height: 1) }
+                HStack(alignment: .top, spacing: 12) {
+                    Text(verbatim: drivingClass.cardCode)
+                        .font(.gov(.title3, .heavy))
+                        .foregroundStyle(drivingClass.stage.cardInk)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(drivingClass.stage.cardAccent, in: RoundedRectangle(cornerRadius: 4))
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(settings.t("class.\(drivingClass.nzClass)"))
+                            .font(.gov(.subheadline, .semibold))
+                        Text(settings.t("stage.\(drivingClass.stage.rawValue)"))
+                            .font(.gov(.footnote, .semibold)).foregroundStyle(Color.govMuted)
+                        ForEach(drivingClass.conditionKeys, id: \.self) { condition in
+                            Label {
+                                Text(settings.t("licence.condition.\(condition)"))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                Image(systemName: "circle.fill").font(.system(size: 4))
+                            }
+                            .font(.gov(.footnote))
+                        }
+                    }
+                    .foregroundStyle(Color.govInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(14)
+            }
+            if let conditions = licence.additionalConditions, !conditions.isEmpty {
+                Rectangle().fill(Color.govLine).frame(height: 1)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(settings.t("licence.additionalConditions"))
+                        .font(.gov(.subheadline, .semibold))
+                    ForEach(conditions) { condition in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(verbatim: condition.nztaCode).font(.gov(.footnote, .bold))
+                            Text(settings.t("licence.additionalCondition.\(condition.nztaCode)"))
+                                .font(.gov(.footnote))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .foregroundStyle(Color.govInk)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+            }
+            Link(destination: URL(string: "https://www.nzta.govt.nz/assets/resources/factsheets/11/docs/11-driver-licence-classes.pdf")!) {
+                Label(settings.t("licence.nztaClasses"), systemImage: "arrow.up.right")
+                    .font(.gov(.footnote, .semibold))
+            }
+            .foregroundStyle(Color.nzInk)
+            .padding(14)
+        }
+    }
 
     private var backLink: some View {
         Button { dismiss() } label: {
@@ -231,18 +318,16 @@ struct LicenceView: View {
             if let c = store.credentials.first {
                 VStack(spacing: 14) {
                     LicenceDocument(credential: c)
-                    TiltUnavailableNotice()
 
                     GovPanel(title: settings.t("licence.shareInPerson")) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(settings.t("licence.shareNote")).font(.gov(.subheadline)).foregroundStyle(Color.govInk)
-                            Button { showQR = true } label: {
-                                Label(settings.t("detail.showQR"), systemImage: "qrcode")
-                            }
-                            .buttonStyle(GovButtonStyle())
+                        Button { showQR = true } label: {
+                            Label(settings.t("detail.showQR"), systemImage: "qrcode")
                         }
+                        .buttonStyle(GovButtonStyle())
                         .padding(16)
                     }
+
+                    classConditions
 
                     GovPanel(title: settings.t("licence.details")) {
                         let status: String = switch c.status() {
@@ -259,39 +344,17 @@ struct LicenceView: View {
                         GovRow(label: settings.t("licence.issued"), value: CardDate.format(c.issuedAt))
                         GovRow(label: settings.t("licence.expiry"), value: c.expiresAt.map(CardDate.format) ?? "—")
                         GovRow(label: settings.t("claim.endorsements"), value: settings.display("endorsements", c.v("endorsements")))
-                        GovRow(label: settings.t("claim.conditions"), value: settings.display("conditions", c.v("conditions")))
                         GovRow(label: settings.t("claim.donor"), value: settings.display("donor", c.v("donor")))
                         GovRow(label: settings.t("licence.statusLabel"), value: status,
                                valueColor: { if case .expired = c.status() { return Color.red }; return Color(red: 0.18, green: 0.56, blue: 0.19) }(),
                                showDivider: false)
                     }
 
-                    GovPanel(title: settings.t("licence.classes")) {
-                        let classes = (c.value("licenceClass") ?? "")
-                            .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-                        ForEach(Array(classes.enumerated()), id: \.element) { i, cls in
-                            HStack(alignment: .top, spacing: 12) {
-                                Text(verbatim: cls)
-                                    .font(.gov(.title3, .heavy))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 44, height: 36)
-                                    .background(Color.nzInk, in: RoundedRectangle(cornerRadius: 4))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(settings.t("class.\(cls.prefix(1))")).font(.gov(.subheadline, .semibold)).foregroundStyle(Color.govInk)
-                                    Text(settings.t("stage.\(cls.dropFirst())")).font(.gov(.footnote)).foregroundStyle(Color.govMuted)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(14)
-                            if i < classes.count - 1 { Rectangle().fill(Color.govLine).frame(height: 1).padding(.leading, 14) }
-                        }
-                    }
-
                     GovPanel(title: settings.t("licence.digital")) {
                         let sigOK = store.issuerSignatureValid(c)
                         GovRow(label: settings.t("licence.points"),
                                value: settings.t("licence.pointsValue", c.value("demeritPoints") ?? "—"))
-                        GovRow(label: settings.t("detail.issuer"), value: settings.t(c.type.issuerNameKey))
+                        GovRow(label: settings.t("detail.issuer"), value: store.appData.licence.issuingAuthority)
                         GovRow(label: settings.t("detail.signature"),
                                value: settings.t(sigOK ? "detail.sigValid" : "detail.sigInvalid"),
                                valueColor: sigOK ? Color(red: 0.18, green: 0.56, blue: 0.19) : .red)

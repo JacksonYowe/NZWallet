@@ -1,6 +1,5 @@
 /* NZ Services (TEST) — te reo Māori. DRAFT: machine-drafted, must be reviewed by a fluent speaker before use. */
 "app.name" = "Ratonga Aotearoa";
-"prototype.banner" = "WHAKAMĀTAU — he raraunga tauira anake. Ehara i te taupānga ōkawa a te Kāwanatanga o Aotearoa.";
 "lock.subtitle" = "Tō raihana taraiwa matihiko, e tiakina ana e tēnei pūrere.";
 "lock.unlock" = "Huakina";
 "lock.reason" = "Huakina tō pūkoro";
@@ -8,19 +7,19 @@
 "toast.screenshot" = "Ehara te whakaahua mata i te tuakiri whaimana. Ka tirohia e te kaimanatoko te waitohu matihiko.";
 "privacy.shield" = "Kua hunaia hei tiaki i tō tūmataiti";
 "tab.wallet" = "Pūkoro";
+"tab.scan" = "Matawai";
 "tab.verify" = "Manatoko";
 "tab.activity" = "Tūmataiti";
 "tab.settings" = "Tautuhinga";
 "wallet.title" = "Pūkoro";
 "wallet.greeting" = "Kia ora, %@";
 "wallet.subtitle" = "Pātōtia te raihana kia kite i ngā taipitopito katoa. Kumea iho hei whakahou.";
-"wallet.securityNote" = "Whakatītahatia tō waea: ka neke te tauira kōriporipo, ka tika haere te karaka — kāore e taea e te whakaahua mata. Ka whakamahia e ngā arowhai ōkawa te waehere QR hurihuri.";
 "cred.nationalID" = "Tuakiri Kirirarau";
 "cred.driverLicence" = "Raihana Taraiwa";
 "cred.healthInsurance" = "Inihua Hauora";
 "cred.degree" = "Tohu Whare Wānanga";
 "issuer.nationalID" = "Kaituku tuakiri";
-"issuer.driverLicence" = "Mana raihana o Aotearoa";
+"issuer.driverLicence" = "Kaituku ā-rohe o NZWallet";
 "issuer.healthInsurance" = "Kaituku tika hauora";
 "issuer.degree" = "Kaituku tohu mātauranga";
 "status.valid" = "Whaimana";
@@ -71,10 +70,10 @@
 "scenario.identity" = "Whakatuwhera pūkete pēke";
 "scenario.driver" = "Arowhai raihana i te taha rori";
 "scenario.health" = "Whakaurunga hōhipera";
-"verifier.age" = "Toa Waipiro Tauira";
-"verifier.identity" = "Pēke Tauira";
-"verifier.driver" = "Arowhai a ngā Pirihimana";
-"verifier.health" = "Hōhipera Tauira";
+"verifier.age" = "Arowhai pakeke";
+"verifier.identity" = "Arowhai tuakiri";
+"verifier.driver" = "Arowhai raihana";
+"verifier.health" = "Arowhai āheinga hauora";
 "purpose.age" = "Hei whakaū kua eke koe ki te pakeke hei hoko i tētahi hua e herea ana ki te pakeke.";
 "purpose.identity" = "Hei manatoko i tō tuakiri i mua i te whakatuwheratanga o tētahi pūkete, e ai ki te ture ārai horoi moni.";
 "purpose.driver" = "Hei tirotiro he raihana whaimana tōu mō tēnei waka.";
@@ -88,14 +87,14 @@
 "verify.intro" = "Aratau kaimanatoko mō ngā whakahaere kua whakaaetia. Ka tirohia e te kaimanatoko te waitohu matihiko o te kaituku, kaua ko te āhua o te kāri.";
 "verify.scenario" = "Āhuatanga";
 "verify.requests" = "Ngā tono";
-"verify.securityTests" = "Ngā whakamātautau haumaru (tauira)";
+"verify.securityTests" = "Tātari haumaru";
 "verify.attack" = "Whakataruna he whakaeke";
 "verify.offline" = "Kei te tuimotu te kaimanatoko";
 "verify.attackFooter" = "E whakaatu ana ka whakahēngia ngā tuakiri rūpahu, kua whakarerekētia, kua whakamahia anō, kua whakakorea, kua pau hoki.";
 "verify.start" = "Tīmata te manatoko";
 "verify.requestTitle" = "Tono manatoko";
 "verify.waiting" = "E tatari ana kia matawai te kirirarau…";
-"verify.demoHint" = "I tēnei tauira, kei te waea kotahi te pūkoro me te kaimanatoko.";
+"verify.demoHint" = "Kei tēnei waea te pūkoro me te kaimanatoko.";
 "verify.respondHere" = "Whakautu mā te pūkoro o tēnei waea";
 "consent.title" = "Me tiri i ngā mōhiohio?";
 "consent.verifiedOrg" = "Kaimanatoko kua rēhitatia";
@@ -136,7 +135,6 @@
 "check.expiry" = "Kāore anō kia pau";
 "check.status" = "Kāore i whakakorea (tūnga ora)";
 "check.statusOffline" = "Kāore i whakakorea (tūnga kua penapenatia)";
-"activity.privacyNote" = "Ka penapenatia tō hītori tiri ki tēnei waea anake. Kāore te kāwanatanga e whiwhi rārangi o ngā wāhi e whakamahia ai e koe tō tuakiri.";
 "activity.history" = "Hītori tiri";
 "activity.empty" = "Kāore anō kia tiria tētahi mea.";
 "activity.shared" = "Kua tiria";
@@ -150,7 +148,6 @@
 "rights.prototypeTitle" = "Kāore te ratonga i te wātea";
 "rights.prototypeMsg" = "Kāore te ratonga i te hono. Kāore he tono i tukuna.";
 "settings.language" = "Reo";
-"settings.languageFooter" = "Hurihia te reo o te taupānga ki te reo Pākehā, ki te reo Māori rānei, i ngā wā katoa.";
 "settings.privacy" = "Tūmataiti";
 "settings.hideSensitive" = "Hunaia ngā taipitopito tairongo hei taunoa";
 "settings.security" = "Haumarutanga";
@@ -160,10 +157,9 @@
 "settings.about" = "Mō tēnei taupānga";
 "settings.disclaimer" = "NZ Services";
 "settings.version" = "Putanga";
-"settings.reset" = "Tautuhi anō i ngā raraunga tauira";
+"settings.reset" = "Tautuhi anō i ngā raraunga pūkoro";
 "tab.services" = "Ratonga";
 "services.title" = "Ratonga";
-"services.subtitle" = "Ka tāpirihia ētahi atu ratonga kāwanatanga ā muri ake nei.";
 "services.comingSoon" = "Ā tōna wā";
 "service.messages" = "Ngā karere mai i ngā tari";
 "service.renewLicence" = "Whakahoutia tō raihana taraiwa";
@@ -172,9 +168,9 @@
 "service.appointment" = "Tāpuia he wā hui";
 "service.health" = "Ngā ratonga hauora";
 "settings.history" = "Hītori tiri";
-"settings.developer" = "Ngā taputapu tauira";
-"settings.developerFooter" = "Mō ngā whakaaturanga tono. Ka hunaia mai i ngā kirirarau i ngā putanga whakaputa.";
-"settings.verifierDemo" = "Tauira kaimanatoko";
+"settings.developer" = "Ngā taputapu kaiwhakawhanake";
+"settings.developerFooter" = "Ngā taputapu mō te manatoko me te tātari ā-rohe.";
+"settings.verifierDemo" = "Kaimanatoko ā-rohe";
 "wallet.lastRefreshed" = "I whakahoutia whakamutunga %@";
 "claim.conditions" = "Ngā here";
 "cond.none" = "Kore";
@@ -201,11 +197,9 @@
 "licence.digital" = "Raihana matihiko";
 "common.cancel" = "Whakakore";
 "licence.shareInPerson" = "Tiri kanohi ki te kanohi";
-"licence.shareNote" = "Whakaaturia he waehere QR ki te kaitirotiro. Ka hono tō rātou waea mā te Bluetooth, ā, ka mahi me te kore ipurangi.";
 "share.title" = "Tiri raihana";
-"share.instructions" = "Tonoa te kaitirotiro kia matawai i tēnei waehere";
+"share.instructions" = "I te iPhone tuarua, pāwhiria te pātene %@ i te pae raro.";
 "share.newCodeIn" = "Waehere hōu ā te %d hēk";
-"share.howItWorks" = "Ka mahi me te kore ipurangi. Ā muri i te matawai, ka hono te waea o te kaitirotiro mā te Bluetooth, ā, ka tono i ētahi taipitopito motuhake. Māu e kōwhiri ngā mea ka tiria.";
 "share.connecting" = "Kua hono te kaitirotiro. E tatari ana ki tā rātou tono…";
 "share.requestTitle" = "Kei te tono te kaitirotiro i ēnei";
 "share.retainNote" = "Tērā pea ka puritia e rātou ēnei mōhiohio";
@@ -213,15 +207,14 @@
 "share.approve" = "Tiria ngā mea kua tīpakohia";
 "share.decline" = "Whakahē";
 "share.reason" = "Whakaūngia te tiri i tō raihana";
-"share.sent" = "Kua tiria. Kua manatokona tō raihana e te waea o te kaitirotiro.";
+"share.sent" = "Kua tiria ngā taipitopito ki te kaitirotiro.";
 "share.declined" = "I whakahē koe. Kāore tētahi mea i tiria.";
 "share.failed" = "Kua mutu te hononga. Kāore tētahi mea i tiria.";
 "share.again" = "Whakaaturia he waehere hōu";
 "share.bleUnavailable" = "Kāore he Bluetooth i tēnei pūrere.";
 "share.bleOff" = "Whakakāngia te Bluetooth kia tiri kanohi ki te kanohi.";
 "share.bleDenied" = "Whakaaetia te Bluetooth mō tēnei taupānga i ngā Tautuhinga kia tiri kanohi ki te kanohi.";
-"share.demo" = "Tauira: tirotiro mā tēnei waea";
-"share.standard" = "Raihana taraiwa pūkoro ISO/IEC 18013-5";
+"share.demo" = "Tirohia i tēnei waea";
 "reader.title" = "Tirotiro raihana";
 "reader.what" = "He aha tāu e tirotiro ana?";
 "reader.scan" = "Matawaitia te waehere QR o te raihana";
@@ -284,13 +277,12 @@
 "home.yourWallet" = "Tō pūkoro";
 "home.seeAll" = "Tirohia katoa";
 "home.favourites" = "Ngā makau";
-"home.featured" = "Ka mahi tō raihana matihiko me te kore ipurangi. Ina tirohia e tētahi, māu tonu e kōwhiri ngā mea ka tiria.";
 "inbox.added.title" = "Kua rite tō raihana matihiko";
 "inbox.added.body" = "Kua tāpirihia tō raihana taraiwa ki tō pūkoro.";
 "inbox.share.title" = "I tiria e koe tō raihana";
 "inbox.share.body" = "I tiria he tohu pakeke ki tētahi toa waipiro. Ko te “neke atu i te 18 tau” me tō whakaahua anake i tukuna.";
 "inbox.renew.title" = "Whakamaumahara whakahou raihana";
-"inbox.renew.body" = "Ka whakamaumahara mātou i mua i te paunga o tō raihana. (Karere tauira)";
+"inbox.renew.body" = "Tirohia te rā paunga o tō raihana i te Pūkoro.";
 "account.verified" = "Pūkete";
 "account.verifiedFooter" = "Kāore anō kia tūhonohia te takiuru kāwanatanga.";
 "claim.surname" = "Ingoa whānau";
@@ -330,7 +322,6 @@
 "service.ird" = "Tāke me te IRD";
 "service.support" = "Mahi me te tautoko moni whiwhi";
 "service.allServices" = "Ngā ratonga kāwanatanga katoa";
-"renew.eligible" = "E tika ana koe ki te whakahou i tō raihana ā-ipurangi.";
 "renew.current" = "Tō raihana";
 "renew.newExpiry" = "Rā pau hōu";
 "renew.photoSection" = "Whakaahua";
@@ -377,7 +368,6 @@
 "address.suburb" = "Takiwā";
 "address.cityField" = "Tāone, tāone nui rānei";
 "address.postcode" = "Waehere poutāpeta";
-"address.applies" = "Ka whakahou tēnei i te wāhitau i tō raihana taraiwa me ō waka.";
 "address.submit" = "Whakahoutia te wāhitau";
 "address.testNote" = "Kāore he mea e tukuna.";
 "address.done" = "Kāore te ratonga i te wātea";
@@ -386,3 +376,12 @@
 /* Age check pill */
 "age.over18" = "Neke atu 18";
 "age.under18" = "Kei raro 18";
+
+/* NZ Wallet 2.0 */
+"reader.scanLicence" = "Matawai waehere QR raihana";
+"reader.verified" = "Kua manatoko e NZWallet";
+"reader.notVerified" = "Kāore i manatoko";
+"reader.ageAtLeast18" = "18 tau neke atu rānei";
+"reader.ageUnder18" = "I raro i te 18 tau";
+"licence.signatureImage" = "Waitohu";
+"licence.additionalConditions" = "Ngā here tāpiri";

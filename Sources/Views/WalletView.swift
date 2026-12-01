@@ -6,6 +6,7 @@ struct WalletView: View {
     @EnvironmentObject private var store: WalletStore
     @State private var showQR = false
     @State private var showLicence = false
+    let openScanner: () -> Void
 
     var body: some View {
         NavigationStack {
@@ -45,14 +46,19 @@ struct WalletView: View {
                             Label(settings.t("detail.showQR"), systemImage: "qrcode")
                         }
                         .buttonStyle(GovButtonStyle())
-
-                        Text(settings.t("wallet.lastRefreshed", settings.date(store.lastRefreshed, time: true)))
-                            .font(.gov(.footnote))
-                            .foregroundStyle(Color.govMuted)
-                            .frame(maxWidth: .infinity)
+                    } else if let issue = store.appData.licence.rolloutIssue {
+                        GovFootnote(text: settings.t("licence.setup.\(issue.rawValue)"))
                     }
 
-                    GovNotice(text: settings.t("wallet.securityNote"), icon: "lock.shield.fill")
+                    Button(action: openScanner) {
+                        Label(settings.t("reader.scanLicence"), systemImage: "qrcode.viewfinder")
+                    }
+                    .buttonStyle(GovButtonStyle(prominent: false))
+
+                    Text(settings.t("wallet.lastRefreshed", settings.date(store.lastRefreshed, time: true)))
+                        .font(.gov(.footnote))
+                        .foregroundStyle(Color.govMuted)
+                        .frame(maxWidth: .infinity)
 
                 }
                 .padding(16)

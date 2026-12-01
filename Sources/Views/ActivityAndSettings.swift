@@ -18,8 +18,6 @@ struct ActivityView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    GovNotice(text: settings.t("activity.privacyNote"), icon: "lock.iphone", color: .nzAccent)
-
                     GovPanel(title: settings.t("activity.history")) {
                         if store.activity.isEmpty {
                             Text(settings.t("activity.empty")).font(.gov(.body)).foregroundStyle(Color.govMuted).padding(16)
@@ -98,11 +96,8 @@ struct SettingsView: View {
                         GovFootnote(text: settings.t("account.verifiedFooter"))
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        GovPanel(title: settings.t("settings.language")) {
-                            LanguagePicker().padding(16)
-                        }
-                        GovFootnote(text: settings.t("settings.languageFooter"))
+                    GovPanel(title: settings.t("settings.language")) {
+                        LanguagePicker().padding(16)
                     }
 
                     GovPanel(title: settings.t("settings.privacy")) {

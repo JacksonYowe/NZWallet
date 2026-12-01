@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import SwiftUI
+import CoreBluetooth
 
 struct RootView: View {
     @EnvironmentObject private var settings: AppSettings
@@ -31,9 +32,10 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            // System authentication may briefly inactivate the app. Preserve
-            // that prompt, but always lock if the app actually backgrounds.
-            if phase == .background || (phase == .inactive && appLock.isUnlocked && !Biometrics.isAuthenticating) {
+            // System prompts can inactivate the scene while it stays in the foreground.
+            let systemPrompt = Biometrics.isAuthenticating || settings.requestingCameraPermission
+                || (settings.openingBluetoothSession && CBManager.authorization == .notDetermined)
+            if phase == .background || (phase == .inactive && appLock.isUnlocked && !systemPrompt) {
                 appLock.lock()
             }
         }
@@ -121,11 +123,12 @@ struct LanguagePicker: View {
 struct MainTabView: View {
     @EnvironmentObject private var settings: AppSettings
     @State private var tab = UserDefaults.standard.string(forKey: "startTab") ?? "home"
+    @State private var showScanner = false
 
-    // Same five destinations as Service NSW: Home, Wallet, Services, Inbox, Account.
     private let tabs: [(id: String, key: String, icon: String)] = [
         ("home", "tab.home", "house.fill"),
         ("wallet", "tab.wallet", "wallet.pass.fill"),
+        ("scan", "tab.scan", "qrcode.viewfinder"),
         ("services", "tab.services", "square.grid.2x2.fill"),
         ("inbox", "tab.inbox", "tray.fill"),
         ("account", "tab.account", "person.crop.circle.fill"),
@@ -136,7 +139,7 @@ struct MainTabView: View {
         // drawn by the app so it looks the same on every iOS version.
         Group {
             switch tab {
-            case "wallet": WalletView()
+            case "wallet": WalletView { showScanner = true }
             case "services": ServicesView()
             case "inbox": InboxView()
             case "account": SettingsView()
@@ -148,7 +151,13 @@ struct MainTabView: View {
             HStack(spacing: 0) {
                 ForEach(tabs, id: \.id) { t in
                     let selected = tab == t.id
-                    Button { tab = t.id } label: {
+                    Button {
+                        if t.id == "scan" {
+                            showScanner = true
+                        } else {
+                            tab = t.id
+                        }
+                    } label: {
                         VStack(spacing: 4) {
                             Rectangle().fill(selected ? Color.nzAccent : .clear).frame(height: 3)
                             Image(systemName: t.icon).font(.system(size: 20))
@@ -165,6 +174,9 @@ struct MainTabView: View {
             .padding(.bottom, 2)
             .background(Color.white.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) { Rectangle().fill(Color.govLine).frame(height: 1) }
+        }
+        .sheet(isPresented: $showScanner) {
+            CheckLicenceView()
         }
     }
 }

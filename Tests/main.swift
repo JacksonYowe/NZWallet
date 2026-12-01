@@ -80,7 +80,7 @@ import ImageIO
     fixture.licence.dateOfBirth = "1990-02-15"
     fixture.licence.issueDate = "2026-01-01"
     fixture.licence.expiryDate = "2036-01-01"
-    fixture.licence.classes = [.init(iso: "B", nzClass: "1", stage: "F")]
+    fixture.licence.classes = [.class1Restricted, .class6Learner]
     fixture.licence.endorsements = ["P"]
     do {
         let decoded = try JSONDecoder().decode(SharedAppData.self, from: JSONEncoder().encode(fixture))
@@ -88,10 +88,11 @@ import ImageIO
         let c = customStore.credentials[0]
         let expected = ["firstNames": "Taylor", "surname": "EXAMPLE", "fullName": "Taylor EXAMPLE",
                         "licenceNumber": "TEST0042", "cardVersion": "002", "dateOfBirth": "1990-02-15",
-                        "licenceClass": "1F", "endorsements": "P"]
+                        "licenceClass": "1R, 6L", "endorsements": "P"]
         let passed = decoded == fixture && expected.allSatisfy { c.value($0.key) == $0.value }
             && c.issuedAt == DemoLicenceData.date(fixture.licence.issueDate)
             && c.expiresAt == DemoLicenceData.date(fixture.licence.expiryDate)
+            && decoded.licence.cardStage == .restricted
             && SharedAppData.demo.licence == DemoLicenceData.current
         print("\(passed ? "PASS" : "FAIL")  shared app data round-trip and custom licence issuance")
         allOK = allOK && passed
@@ -99,6 +100,36 @@ import ImageIO
         print("FAIL shared app data serialization: \(error)")
         allOK = false
     }
+    let classOptions = DemoLicenceData.DrivingClass.allCases
+    let stagesOK = classOptions.count == 14
+        && classOptions.filter { $0.stage == .restricted }.map(\.cardCode) == ["1R", "6R"]
+        && classOptions.filter { $0.stage == .full }.map(\.cardCode) == ["1", "2", "3", "4", "5", "6"]
+        && DemoLicenceData.DrivingClass.class2Learner.conditionKeys.contains("supervisor")
+        && DemoLicenceData.DrivingClass.class6Restricted.conditionKeys.contains("lams")
+        && !DemoLicenceData.DrivingClass.class6Restricted.conditionKeys.contains("rearPlate")
+    print("\(stagesOK ? "PASS" : "FAIL")  NZ class stages, printed codes and stage conditions")
+    allOK = allOK && stagesOK
+    let carStagesOK = zip(1...3, ["1L", "1R", "1"]).allSatisfy { type, code in
+        let data = fixture.licence.withDrivingLicence(licenceType: type, conditions: "0")
+        return data.classes.first?.cardCode == code && data.additionalConditions == nil && data.rolloutIssue == nil
+    }
+    let combined = fixture.licence.withDrivingLicence(licenceType: 2, conditions: "1-2-1")
+    let rolloutStore = WalletStore(appData: SharedAppData(licence: combined))
+    let rejected = fixture.licence.withDrivingLicence(licenceType: 2, conditions: "1-9")
+    let invalidStore = WalletStore(appData: SharedAppData(licence: rejected))
+    let invalidConditions = ["", "-", "1-", "-1", "1--2", "0-1", "1-9", "01", "1,2"]
+    let combinedOK = carStagesOK
+        && combined.conditionCodes == ["B", "I"]
+        && combined.classes == [.class1Restricted, .class6Learner]
+        && combined.classes.first?.conditionKeys.contains("carHours") == true
+        && rolloutStore.credentials.first?.value("conditions") == "B, I"
+        && rolloutStore.mdoc?.available[MDL.domesticNamespace]?.contains("licence_conditions") == true
+        && invalidConditions.allSatisfy { AdditionalLicenceCondition.parse($0) == nil }
+        && AdditionalLicenceCondition.parse(" 8 - 5 ") == [.bothSideMirrors, .noNightDriving]
+        && fixture.licence.withDrivingLicence(licenceType: 4, conditions: "0").rolloutIssue == .licenceType
+        && rejected.rolloutIssue == .conditions && invalidStore.credentials.isEmpty && invalidStore.makeHolderSession() == nil
+    print("\(combinedOK ? "PASS" : "FAIL")  rollout licence stages, combined conditions and invalid settings")
+    allOK = allOK && combinedOK
     let expectations: [(AttackSimulation, Bool, String)] = [
         (.none, true, "result.valid"),
         (.tamperedClaim, false, "result.invalid"),

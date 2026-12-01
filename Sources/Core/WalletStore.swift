@@ -49,7 +49,8 @@ final class WalletStore: ObservableObject {
         return issue(.driverLicence, claims: [
             ("surname", d.surname), ("firstNames", d.firstNames), ("fullName", d.fullName),
             ("dateOfBirth", d.dateOfBirth), ("licenceNumber", d.licenceNumber), ("cardVersion", d.cardVersion),
-            ("licenceClass", d.classesDisplay), ("endorsements", d.endorsementsDisplay), ("conditions", "none"),
+            ("licenceClass", d.classesDisplay), ("endorsements", d.endorsementsDisplay),
+            ("conditions", d.conditionCodes.isEmpty ? "none" : d.conditionCodes.joined(separator: ", ")),
             ("donor", d.isOrganDonor ? "true" : "false"), ("demeritPoints", String(d.demeritPoints)),
             ("ageOver18", over18 ? "true" : "false"),
         ], issuedAt: DemoLicenceData.date(d.issueDate), expiresAt: DemoLicenceData.date(d.expiryDate))
@@ -58,9 +59,7 @@ final class WalletStore: ObservableObject {
     func reset() {
         let now = Date()
         let day: TimeInterval = 86_400
-        credentials = [issueLicence()]
-        mdoc = issueMDoc()
-        lastRefreshed = now
+        reissueLicence()
         activity = [
             ActivityEntry(date: now - 2 * day, scenario: .age, credentialType: .driverLicence,
                           sharedClaims: ["ageOver18"], outcomeKey: "activity.shared", positive: true),
@@ -73,57 +72,70 @@ final class WalletStore: ObservableObject {
     /// Mocked locally; in production this calls the issuer over OpenID4VCI.
     func refresh() async {
         try? await Task.sleep(for: .milliseconds(800))
-        credentials = [issueLicence()]
-        mdoc = issueMDoc()
+        reissueLicence()
+    }
+
+    private func reissueLicence() {
+        if appData.licence.rolloutIssue == nil {
+            credentials = [issueLicence()]
+            mdoc = issueMDoc()
+        }
         lastRefreshed = Date()
     }
 
     // MARK: mDL (ISO 18013-5)
 
     /// Issues the mDL with the same licence details, bound to this phone's key.
-    func issueMDoc(validUntil: Date? = nil, signer: ((Data) throws -> Data)? = nil) -> IssuedMDoc {
+    func issueMDoc(validUntil: Date? = nil, now: Date = .now, signer: ((Data) throws -> Data)? = nil) -> IssuedMDoc {
         // All licence fields come from the single demo-data file (TEST_FILE_ONLY.swift).
         let data = appData.licence
-        let now = Date(), day: TimeInterval = 86_400
+        let day: TimeInterval = 86_400
         func fd(_ s: String) -> CBOR { .tagged(1004, .text(s)) }
-        let issued = DemoLicenceData.date(data.issueDate)
         let expiry = validUntil ?? DemoLicenceData.date(data.expiryDate)
+        let documentValidity = data.validityInNewZealand
         // The signed licence data itself is short-lived and refreshed by the wallet; the card's
         // expiry is a separate field. ISO 18013-5 / NSW verifiers require signed ≤ validFrom.
-        let msoUntil = validUntil ?? min(expiry, now + 90 * day)
+        let msoFrom = max(now, documentValidity?.start ?? now)
+        let msoUntil = validUntil ?? min(documentValidity?.end ?? now - day, now + 90 * day)
         let privileges = CBOR.array(data.classes.map { c in
             .map([(.text("vehicle_category_code"), .text(c.iso)), (.text("issue_date"), fd(data.issueDate)),
                   (.text("expiry_date"), .fullDate(expiry)),
-                  (.text("codes"), .array([.map([(.text("code"), .text("NZ\(c.nzClass)\(c.stage)"))])]))])
+                  (.text("codes"), .array([.map([(.text("code"), .text("NZ\(c.rawValue)"))])]))])
         })
-        let over18 = DemoLicenceData.age(data.dateOfBirth) >= 18
-        let over21 = DemoLicenceData.age(data.dateOfBirth) >= 21
-        let iso: [(String, CBOR)] = [
+        var iso: [(String, CBOR)] = [
             ("family_name", .text(data.surname.capitalized)), ("given_name", .text(data.firstNames)),
-            ("birth_date", fd(data.dateOfBirth)), ("issue_date", .fullDate(issued)), ("expiry_date", .fullDate(expiry)),
+            ("birth_date", fd(data.dateOfBirth)), ("issue_date", fd(data.issueDate)), ("expiry_date", .fullDate(expiry)),
             ("issuing_country", .text(data.issuingCountry)), ("issuing_authority", .text(data.issuingAuthority)),
             ("document_number", .text(data.licenceNumber)), ("portrait", .bytes(portraitJPEG)),
             ("driving_privileges", privileges), ("un_distinguishing_sign", .text(data.issuingCountry)),
-            ("age_over_18", .bool(over18)), ("age_over_21", .bool(over21)),
         ]
+        if let age = DemoLicenceData.validatedAge(data.dateOfBirth, now: now) {
+            iso += [("age_over_18", .bool(age >= 18)), ("age_over_21", .bool(age >= 21))]
+        }
         // NZ fields with no ISO equivalent. Readers in other countries ignore this namespace.
-        let nz: [(String, CBOR)] = [
+        var nz: [(String, CBOR)] = [
             ("card_version", .text(data.cardVersion)), ("licence_classes", .text(data.classesDisplay)),
             ("endorsements", .array(data.endorsements.map(CBOR.text))), ("organ_donor", .bool(data.isOrganDonor)),
         ]
+        if !data.conditionCodes.isEmpty {
+            nz.append(("licence_conditions", .array(data.conditionCodes.map(CBOR.text))))
+        }
         return mdlIssuer.issue(elements: [MDL.namespace: iso, MDL.domesticNamespace: nz],
                                deviceKeyX963: holderKey.publicKeyRaw, signed: now,
-                               validFrom: now, validUntil: msoUntil, signer: signer)
+                               validFrom: msoFrom, validUntil: msoUntil, signer: signer)
     }
 
     /// A new in-person sharing session (fresh QR key and Bluetooth ID each time).
     func makeHolderSession() -> MDLHolderSession? {
-        guard let mdoc else { return nil }
-        return MDLHolderSession(document: mdoc, deviceSigner: COSE.rawSigner(holderKey))
+        guard mdoc != nil else { return nil }
+        // Recalculate signed age claims for each new QR, including across a birthday.
+        return MDLHolderSession(document: issueMDoc(), deviceSigner: COSE.rawSigner(holderKey))
     }
 
     func logMDLShare(_ elements: [String], positive: Bool) {
-        let scenario = Scenario.allCases.first { Set($0.mdlRequest.elements[MDL.namespace]?.keys.map { $0 } ?? []) == Set(elements) } ?? .identity
+        let scenario = elements == ["age_over_18"] ? .age : Scenario.allCases.first {
+            Set($0.mdlRequest.elements[MDL.namespace]?.keys.map { $0 } ?? []) == Set(elements)
+        } ?? .identity
         activity.insert(ActivityEntry(date: Date(), scenario: scenario, credentialType: .driverLicence,
                                       sharedClaims: positive ? elements : [],
                                       outcomeKey: positive ? "activity.shared" : "activity.declined",

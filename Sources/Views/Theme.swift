@@ -94,26 +94,6 @@ struct GovRow: View {
     }
 }
 
-/// Coloured left bar + icon + tinted background (in-page alert).
-struct GovNotice: View {
-    let text: String
-    var icon = "info.circle.fill"
-    var color: Color = .nzInk
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icon).foregroundStyle(color)
-            Text(text).font(.gov(.footnote)).foregroundStyle(Color.govInk)
-            Spacer(minLength: 0)
-        }
-        .padding(12)
-        .padding(.leading, 4)
-        .background(color.opacity(0.07))
-        .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 4) }
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-    }
-}
-
 struct GovButtonStyle: ButtonStyle {
     var prominent = true
 

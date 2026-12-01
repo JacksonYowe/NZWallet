@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import SwiftUI
 import AVFoundation
+import Combine
 
 // MARK: - Display helpers
 
@@ -73,10 +74,17 @@ final class ShareController: ObservableObject {
         remaining = 30
         phase = .waiting
         demoResult = nil
-        s.onStateChange = { [weak self] st in Task { @MainActor in self?.update(st) } }
-        ble = s.startBluetooth { [weak self] err in
+        bluetoothNoteKey = nil
+        s.onStateChange = { [weak self, weak s] state in
             Task { @MainActor in
-                self?.bluetoothNoteKey = switch err {
+                guard let self, let s, self.session === s else { return }
+                self.update(state)
+            }
+        }
+        ble = s.startBluetooth { [weak self, weak s] err in
+            Task { @MainActor in
+                guard let self, let s, self.session === s else { return }
+                self.bluetoothNoteKey = switch err {
                 case .poweredOff: "share.bleOff"
                 case .unauthorized: "share.bleDenied"
                 default: "share.bleUnavailable"
@@ -86,7 +94,7 @@ final class ShareController: ObservableObject {
     }
 
     func tick() {
-        guard phase == .waiting else { return }
+        guard phase == .waiting, session?.state == .waiting else { return }
         remaining -= 1
         if remaining <= 0 { newSession() }
     }
@@ -107,9 +115,13 @@ final class ShareController: ObservableObject {
     }
 
     func approve(reason: String) async {
-        guard await Biometrics.confirm(reason: reason) else { return }
-        session?.approve(selection)
-        store?.logMDLShare(selection.values.flatMap { $0 }.sorted(), positive: true)
+        guard let session, case .request = phase, !selection.values.allSatisfy(\.isEmpty),
+              await Biometrics.confirm(reason: reason),
+              self.session === session, case .requested = session.state else { return }
+        session.approve(selection)
+        if session.state == .sent {
+            store?.logMDLShare(selection.values.flatMap { $0 }.sorted(), positive: true)
+        }
     }
 
     func decline() {
@@ -134,9 +146,11 @@ final class ShareController: ObservableObject {
     }
 
     func stop() {
-        session?.cancel()
+        let previous = session
+        session = nil
+        previous?.cancel()
         ble?.close()
-        session = nil; ble = nil; demoReader = nil
+        ble = nil; demoReader = nil
     }
 }
 
@@ -162,8 +176,6 @@ struct ShareLicenceView: View {
                     case .declined: finished(icon: "hand.raised.fill", key: "share.declined", color: .govMuted)
                     case .ended: finished(icon: "xmark.circle.fill", key: "share.failed", color: .govMuted)
                     }
-                    Text(settings.t("share.standard"))
-                        .font(.gov(.caption)).foregroundStyle(Color.govMuted)
                 }
                 .padding(16)
             }
@@ -175,11 +187,13 @@ struct ShareLicenceView: View {
                 }
             }
             .onAppear {
+                settings.openingBluetoothSession = true
                 share.begin(store)
                 savedBrightness = UIScreen.main.brightness
                 UIScreen.main.brightness = 1.0
             }
             .onDisappear {
+                settings.openingBluetoothSession = false
                 share.stop()
                 if let b = savedBrightness { UIScreen.main.brightness = b }
             }
@@ -206,7 +220,7 @@ struct ShareLicenceView: View {
             LicencePortrait().frame(width: 44, height: 58)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: store.holderName.uppercased(with: Locale(identifier: "en_NZ"))).font(.gov(.headline))
-                Text(verbatim: "Số / No. \(store.credentials.first?.value("licenceNumber") ?? "")")
+                Text(verbatim: "No. / Tau \(store.credentials.first?.value("licenceNumber") ?? "")")
                     .font(.gov(.caption)).foregroundStyle(Color.govMuted)
             }
             Spacer()
@@ -222,14 +236,15 @@ struct ShareLicenceView: View {
     }
 
     private var waiting: some View {
-        VStack(spacing: 14) {
-            Text(settings.t("share.instructions")).font(.gov(.headline)).multilineTextAlignment(.center)
+        let instructions = settings.t("share.instructions", settings.t("tab.scan"))
+        return VStack(spacing: 14) {
+            Text(instructions).font(.gov(.headline)).multilineTextAlignment(.center)
             Group {
                 if let img = QRCode.image(share.qr) {
                     Image(uiImage: img).interpolation(.none).resizable().scaledToFit()
                 } else { ProgressView() }
             }
-            .frame(width: 250, height: 250)
+            .frame(width: 230, height: 230)
             .blur(radius: isCaptured ? 24 : 0)
             .overlay {
                 if isCaptured {
@@ -237,21 +252,21 @@ struct ShareLicenceView: View {
                         .font(.gov(.subheadline, .semibold)).foregroundStyle(.red).padding()
                 }
             }
-            .padding(12)
+            .padding(22)
             .background(Color.white)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.govLine))
-            .accessibilityLabel(settings.t("share.instructions"))
+            .accessibilityLabel(instructions)
 
             ProgressView(value: Double(share.remaining), total: 30).tint(Color.nzInk).frame(width: 250)
             Text(settings.t("share.newCodeIn", share.remaining))
                 .font(.gov(.footnote).monospacedDigit()).foregroundStyle(Color.govMuted)
 
-            GovNotice(text: settings.t("share.howItWorks"), icon: "wifi.slash")
             if let key = share.bluetoothNoteKey {
-                GovNotice(text: settings.t(key), icon: "exclamationmark.triangle.fill", color: .orange)
+                Text(settings.t(key))
+                    .font(.gov(.footnote))
+                    .foregroundStyle(Color.govMuted)
+                    .multilineTextAlignment(.center)
             }
-
-
         }
     }
 
@@ -329,35 +344,69 @@ final class CheckController: ObservableObject {
     enum Phase { case choose, connecting, waiting, result(MDLVerification), failed(String) }
 
     @Published var phase: Phase = .choose
-    @Published var scenario: Scenario = .identity
     private var session: MDLReaderSession?
     private var transport: MDLTransport?
+    private var deadline: Task<Void, Never>?
+    private weak var settings: AppSettings?
 
-    func start(qr: String) {
-        guard let s = MDLReaderSession(qr: qr, request: scenario.mdlRequest, trustedIACAKeys: WalletStore.mdlTrustList) else {
-            phase = .failed("reader.badQR"); return
+    func start(qr: String, settings: AppSettings) {
+        guard case .choose = phase else { return }
+        let qr = qr.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let reader = MDLReaderSession(qr: qr, request: .ageBand, trustedIACAKeys: WalletStore.mdlTrustList) else {
+            phase = .failed("reader.badQR")
+            return
         }
-        session = s
+        session = reader
         phase = .connecting
-        s.onStateChange = { [weak self] st in
+        reader.onStateChange = { [weak self, weak reader] state in
             Task { @MainActor in
-                switch st {
-                case .requesting: self?.phase = .waiting
-                case .done(let v): self?.phase = .result(v)
-                case .failed(let r): self?.phase = .failed(r)
+                guard let self, let reader, self.session === reader else { return }
+                switch state {
+                case .requesting: self.phase = .waiting
+                case .done(let result):
+                    self.phase = .result(result)
+                    self.closeSession()
+                case .failed(let reason): self.fail(reason)
                 case .idle: break
                 }
             }
         }
-        transport = s.startBluetooth { [weak self] err in
-            Task { @MainActor in self?.phase = .failed("reader.ble.\(err.rawValue)") }
+        self.settings = settings
+        settings.openingBluetoothSession = true
+        transport = reader.startBluetooth { [weak self, weak reader] error in
+            Task { @MainActor in
+                guard let self, let reader, self.session === reader else { return }
+                if case .done = reader.state { return }
+                self.fail("reader.ble.\(error.rawValue)")
+            }
         }
-        if transport == nil { phase = .failed("reader.noBluetoothMode") }
+        guard transport != nil else { return fail("reader.noBluetoothMode") }
+        deadline = Task { [weak self, weak reader] in
+            try? await Task.sleep(for: .seconds(90))
+            guard !Task.isCancelled, let self, let reader, self.session === reader else { return }
+            self.fail("reader.sessionTimeout")
+        }
+    }
+
+    private func fail(_ reason: String) {
+        phase = .failed(reason)
+        closeSession()
+    }
+
+    private func closeSession() {
+        deadline?.cancel()
+        deadline = nil
+        let previous = session
+        session = nil
+        previous?.cancel()
+        transport?.close()
+        transport = nil
+        settings?.openingBluetoothSession = false
+        settings = nil
     }
 
     func reset() {
-        session?.cancel(); transport?.close()
-        session = nil; transport = nil
+        closeSession()
         phase = .choose
     }
 }
@@ -367,6 +416,7 @@ struct CheckLicenceView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var check = CheckController()
     @State private var pasted = ""
+    @State private var cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
     private let hasCamera = AVCaptureDevice.default(for: .video) != nil
 
     var body: some View {
@@ -378,17 +428,19 @@ struct CheckLicenceView: View {
                 case .waiting: progress("reader.waiting")
                 case .result(let v):
                     VStack(spacing: 0) {
-                        MDLResultView(result: v)
+                        MDLResultView(result: v, ageOnly: true)
                         again
                     }
                 case .failed(let key):
                     ScrollView {
                         VStack(spacing: 16) {
                             Image(systemName: "xmark.octagon.fill").font(.system(size: 54)).foregroundStyle(.red)
-                            Text(settings.t(key)).font(.gov(.headline)).multilineTextAlignment(.center)
+                            Text(settings.t("reader.notVerified")).font(.gov(.title2, .bold))
+                            Text(settings.t(key)).font(.gov(.subheadline)).multilineTextAlignment(.center)
                             again
                         }
-                        .padding(.vertical, 40)
+                        .frame(maxWidth: .infinity)
+                        .padding(24)
                     }
                 }
             }
@@ -399,42 +451,39 @@ struct CheckLicenceView: View {
                     Button(settings.t("common.done")) { dismiss() }.foregroundStyle(Color.nzInk)
                 }
             }
+            .task {
+                if hasCamera, cameraAuthorization == .notDetermined {
+                    settings.requestingCameraPermission = true
+                    defer { settings.requestingCameraPermission = false }
+                    _ = await AVCaptureDevice.requestAccess(for: .video)
+                    cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
+                }
+            }
             .onDisappear { check.reset() }
         }
     }
 
     private var chooser: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                GovPanel(title: settings.t("reader.what")) {
-                    Picker(settings.t("reader.what"), selection: $check.scenario) {
-                        ForEach(Scenario.allCases) { Text(settings.t($0.titleKey)).tag($0) }
+            GovPanel(title: settings.t("reader.scan")) {
+                VStack(spacing: 10) {
+                    if hasCamera, cameraAuthorization == .authorized {
+                        QRScannerView(onCode: startCheck)
+                            .frame(height: 280)
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                        Text(settings.t("reader.scanHint")).font(.gov(.footnote)).foregroundStyle(Color.govMuted)
+                    } else if !hasCamera || cameraAuthorization != .notDetermined {
+                        Text(settings.t(hasCamera ? "reader.cameraDenied" : "reader.noCamera"))
+                            .font(.gov(.footnote)).foregroundStyle(Color.govMuted)
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .padding(.horizontal, 8)
+                    TextField(settings.t("reader.paste"), text: $pasted, axis: .vertical)
+                        .font(.gov(.footnote).monospaced())
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .padding(10).background(Color.govPage).clipShape(RoundedRectangle(cornerRadius: 4))
+                    Button(settings.t("reader.check")) { startCheck(pasted) }
+                        .buttonStyle(GovButtonStyle()).disabled(pasted.isEmpty)
                 }
-                GovPanel(title: settings.t("reader.scan")) {
-                    VStack(spacing: 10) {
-                        if hasCamera {
-                            QRScannerView { code in check.start(qr: code) }
-                                .frame(height: 280)
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
-                            Text(settings.t("reader.scanHint")).font(.gov(.footnote)).foregroundStyle(Color.govMuted)
-                        } else {
-                            Text(settings.t("reader.noCamera")).font(.gov(.footnote)).foregroundStyle(Color.govMuted)
-                        }
-                        TextField(settings.t("reader.paste"), text: $pasted, axis: .vertical)
-                            .font(.gov(.footnote).monospaced())
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .padding(10).background(Color.govPage).clipShape(RoundedRectangle(cornerRadius: 4))
-                        Button(settings.t("reader.check")) { check.start(qr: pasted) }
-                            .buttonStyle(GovButtonStyle()).disabled(pasted.isEmpty)
-                    }
-                    .padding(14)
-                }
-                GovNotice(text: settings.t("reader.trustNote"), icon: "checkmark.shield.fill")
-
+                .padding(14)
             }
             .padding(16)
         }
@@ -449,8 +498,15 @@ struct CheckLicenceView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func startCheck(_ code: String) {
+        check.start(qr: code, settings: settings)
+    }
+
     private var again: some View {
-        Button(settings.t("reader.again")) { check.reset() }
+        Button(settings.t("reader.again")) {
+            pasted = ""
+            check.reset()
+        }
             .buttonStyle(GovButtonStyle()).padding(16)
     }
 }
@@ -466,15 +522,15 @@ struct QRScannerView: UIViewRepresentable {
 
     final class Coordinator: NSObject, AVCaptureMetadataOutputObjectsDelegate {
         let session = AVCaptureSession()
-        var onCode: (String) -> Void
+        let cameraQueue = DispatchQueue(label: "NZWallet.QRScanner")
+        let onCode: (String) -> Void
         var done = false
         init(onCode: @escaping (String) -> Void) { self.onCode = onCode }
 
         func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
-            guard !done, let code = (objects.first as? AVMetadataMachineReadableCodeObject)?.stringValue,
-                  code.hasPrefix("mdoc:") else { return }
+            guard !done,
+                  let code = objects.compactMap({ ($0 as? AVMetadataMachineReadableCodeObject)?.stringValue }).first else { return }
             done = true
-            session.stopRunning()
             onCode(code)
         }
     }
@@ -494,14 +550,18 @@ struct QRScannerView: UIViewRepresentable {
                 out.setMetadataObjectsDelegate(context.coordinator, queue: .main)
                 out.metadataObjectTypes = [.qr]
             }
-            DispatchQueue.global(qos: .userInitiated).async { s.startRunning() }
+            context.coordinator.cameraQueue.async { s.startRunning() }
         }
         return v
     }
 
     func updateUIView(_ v: Preview, context: Context) {}
 
-    static func dismantleUIView(_ v: Preview, coordinator: Coordinator) { coordinator.session.stopRunning() }
+    static func dismantleUIView(_ v: Preview, coordinator: Coordinator) {
+        coordinator.done = true
+        let session = coordinator.session
+        coordinator.cameraQueue.async { session.stopRunning() }
+    }
 }
 
 // MARK: - Result
@@ -509,13 +569,15 @@ struct QRScannerView: UIViewRepresentable {
 struct MDLResultView: View {
     @EnvironmentObject private var settings: AppSettings
     let result: MDLVerification
+    var ageOnly = false
 
     private var style: (title: String, icon: String, color: Color, reason: String?) {
-        switch result.outcome {
-        case .valid: ("mdl.result.valid", "checkmark.seal.fill", Color(red: 0.13, green: 0.55, blue: 0.27), nil)
-        case .untrustedIssuer: ("mdl.result.untrusted", "questionmark.diamond.fill", .orange, "mdl.reason.untrusted")
-        case .invalid(let r): ("mdl.result.invalid", "xmark.octagon.fill", .red, r)
-        case .expired: ("mdl.result.expired", "clock.badge.xmark.fill", .red, nil)
+        let red = Color(red: 0.63, green: 0.12, blue: 0.17)
+        return switch result.outcome {
+        case .valid: (ageOnly ? "reader.verified" : "mdl.result.valid", "checkmark.seal.fill", Color(red: 0.09, green: 0.41, blue: 0.24), nil)
+        case .untrustedIssuer: ("mdl.result.untrusted", "questionmark.diamond.fill", Color(red: 0.54, green: 0.30, blue: 0.08), "mdl.reason.untrusted")
+        case .invalid(let r): ("mdl.result.invalid", "xmark.octagon.fill", red, r)
+        case .expired: ("mdl.result.expired", "clock.badge.xmark.fill", red, nil)
         }
     }
 
@@ -526,15 +588,24 @@ struct MDLResultView: View {
                 HStack(spacing: 12) {
                     Image(systemName: s.icon).font(.system(size: 40)).foregroundStyle(.white)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(settings.t(s.title)).font(.gov(.title2, .bold)).foregroundStyle(.white)
-                        if let r = s.reason { Text(settings.t(r)).font(.gov(.footnote)).foregroundStyle(.white.opacity(0.9)) }
+                        Text(settings.t(ageOnly && result.verifiedAgeBand == nil ? "reader.notVerified" : s.title))
+                            .font(.gov(.title2, .bold)).foregroundStyle(.white)
+                        if let reason = s.reason {
+                            Text(settings.t(reason)).font(.gov(.footnote)).foregroundStyle(.white.opacity(0.9))
+                        } else if ageOnly && result.outcome == .expired {
+                            Text(settings.t("mdl.result.expired")).font(.gov(.footnote)).foregroundStyle(.white.opacity(0.9))
+                        }
+                        if let band = result.verifiedAgeBand {
+                            Text(settings.t(band == .atLeast18 ? "reader.ageAtLeast18" : "reader.ageUnder18"))
+                                .font(.gov(.headline)).foregroundStyle(.white)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(16)
                 .background(s.color, in: RoundedRectangle(cornerRadius: 4))
 
-                if !result.elements.isEmpty {
+                if !ageOnly && !result.elements.isEmpty {
                     GovPanel(title: settings.t("result.verifierSees")) {
                         if let photo = result.value("portrait")?.bytes, let img = UIImage(data: photo) {
                             Image(uiImage: img).resizable().scaledToFit().frame(height: 150)
@@ -551,11 +622,10 @@ struct MDLResultView: View {
                     }
                 }
                 if !result.missing.isEmpty {
-                    GovNotice(text: settings.t("reader.missing", result.missing.map(settings.elementName).joined(separator: ", ")),
-                              icon: "exclamationmark.circle.fill", color: .orange)
+                    GovFootnote(text: settings.t("reader.missing", result.missing.map(settings.elementName).joined(separator: ", ")))
                 }
                 GovPanel(title: settings.t("result.checks")) {
-                    if let name = result.issuerName {
+                    if !ageOnly, let name = result.issuerName {
                         GovRow(label: settings.t("reader.issuer"), value: [name, result.issuerCountry].compactMap { $0 }.joined(separator: " · "))
                     }
                     VStack(alignment: .leading, spacing: 8) {

@@ -12,10 +12,11 @@ import CryptoKit
     /// Runs one full session. `tamper` edits the holder's outgoing response bytes.
     func session(_ scenario: Scenario, document: IssuedMDoc? = nil, deviceSigner: ((Data) throws -> Data)? = nil,
                  trust: [Data] = WalletStore.mdlTrustList, approveAll: Bool = true,
+                 request: MDLItemsRequest? = nil,
                  intercept: ((Data) -> Data)? = nil) -> (MDLReaderSession.State?, MDLHolderSession.State) {
         let holder = MDLHolderSession(document: document ?? store.mdoc!,
                                       deviceSigner: deviceSigner ?? COSE.rawSigner(store.holderKey))
-        guard let reader = MDLReaderSession(qr: holder.engagement.qrString, request: scenario.mdlRequest,
+        guard let reader = MDLReaderSession(qr: holder.engagement.qrString, request: request ?? scenario.mdlRequest,
                                             trustedIACAKeys: trust) else { return (nil, holder.state) }
         let (h, r) = LoopbackTransport.pair(async: false)
         h.tap = intercept
@@ -30,6 +31,42 @@ import CryptoKit
         reader.start(r)
         return (final, holder.state)
     }
+
+    // Wallet's public scanner uses a fresh engagement and one signed boolean.
+    let now = Date()
+    var nz = Calendar(identifier: .gregorian)
+    nz.timeZone = DemoLicenceData.newZealandTime
+    let dateFormat = DateFormatter()
+    dateFormat.locale = Locale(identifier: "en_NZ")
+    dateFormat.calendar = nz
+    dateFormat.timeZone = nz.timeZone
+    dateFormat.dateFormat = "yyyy-MM-dd"
+    for (years, expected) in [(17, VerifiedAgeBand.under18), (18, .atLeast18)] {
+        var data = SharedAppData.demo
+        data.licence.dateOfBirth = dateFormat.string(from: nz.date(byAdding: .year, value: -years, to: now)!)
+        data.licence.issueDate = "2024-05-30"
+        data.licence.expiryDate = dateFormat.string(from: nz.date(byAdding: .year, value: 1, to: now)!)
+        let holderStore = WalletStore(appData: data)
+        if case .done(let result)? = session(.age, document: holderStore.issueMDoc(),
+                                             deviceSigner: COSE.rawSigner(holderStore.holderKey), request: .ageBand).0 {
+            check(result.verifiedAgeBand == expected && result.elements == [MDL.namespace: ["age_over_18": .bool(years == 18)]],
+                  "public scanner accepts signed demo age \(years) and discloses only one boolean")
+        } else { check(false, "public scanner did not return an age result") }
+    }
+    for claim: CBOR? in [nil, .text("true")] {
+        let items = claim.map { [("age_over_18", $0)] } ?? []
+        let doc = store.mdlIssuer.issue(elements: [MDL.namespace: items],
+                                        deviceKeyX963: store.holderKey.publicKeyRaw, signed: now,
+                                        validFrom: now, validUntil: now + 3600)
+        if case .done(let result)? = session(.age, document: doc, request: .ageBand).0 {
+            check(result.outcome == .invalid("mdl.reason.ageBand") && result.verifiedAgeBand == nil,
+                  "public scanner rejects missing or non-boolean age claims")
+        } else { check(false, "public scanner did not reject an invalid age claim") }
+    }
+    if case .done(let result)? = session(.age, trust: [], request: .ageBand).0 {
+        check(result.outcome == .untrustedIssuer && result.verifiedAgeBand == nil,
+              "public scanner suppresses age for an untrusted issuer")
+    } else { check(false, "public scanner did not return an untrusted result") }
 
     // 1. QR code format
     let hs = store.makeHolderSession()!
